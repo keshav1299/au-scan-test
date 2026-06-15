@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Scanbot AU Scan Test</title>
+<script src="https://cdn.jsdelivr.net/npm/scanbot-web-sdk@8.1.1/bundle/ScanbotSDK.ui2.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --card: #161920;
+    --border: #252b38;
+    --scanbot: #0ea5e9;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --text: #e8eaf0;
+    --muted: #7a8299;
+    --dim: #454d63;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* ── Top bar ── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .topbar-title {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.3px;
+  }
+  .topbar-title span { color: var(--scanbot); }
+  .sdk-pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sdk-pill.loading { background: rgba(245,158,11,0.12); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
+  .sdk-pill.ready   { background: rgba(16,185,129,0.12);  color: var(--green); border: 1px solid rgba(16,185,129,0.2); }
+  .sdk-pill.error   { background: rgba(239,68,68,0.12);   color: var(--red);   border: 1px solid rgba(239,68,68,0.2); }
+  .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* ── Page body ── */
+  .page { padding: 16px; display: flex; flex-direction: column; gap: 14px; padding-bottom: 100px; }
+
+  /* ── Section label ── */
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  /* ── Scan Mode toggle ── */
+  .toggle-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .toggle-btn {
+    padding: 13px 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .toggle-btn .t-icon { font-size: 22px; }
+  .toggle-btn .t-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--dim);
+    margin-top: 1px;
+  }
+  .toggle-btn.active {
+    border-color: var(--scanbot);
+    background: rgba(14,165,233,0.08);
+    color: var(--text);
+  }
+  .toggle-btn.active .t-sub { color: var(--scanbot); }
+
+  /* ── Doc type cards ── */
+  .doc-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .doc-card {
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    transition: all 0.12s;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .doc-card.active {
+    border-color: var(--scanbot);
+    background: rgba(14,165,233,0.06);
+  }
+  .doc-card .d-icon { font-size: 26px; flex-shrink: 0; }
+  .doc-card .d-info { flex: 1; min-width: 0; }
+  .doc-card .d-name { font-size: 15px; font-weight: 600; }
+  .doc-card .d-meta {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    margin-top: 3px;
+  }
+  .doc-card.active .d-meta { color: var(--scanbot); }
+  .doc-card .d-check {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .doc-card.active .d-check {
+    border-color: var(--scanbot);
+    background: var(--scanbot);
+  }
+  .doc-card.active .d-check::after {
+    content: '';
+    width: 5px; height: 8px;
+    border: 2px solid #fff;
+    border-top: none;
+    border-left: none;
+    transform: rotate(45deg) translate(-1px, -1px);
+    display: block;
+  }
+
+  /* ── Sticky scan button ── */
+  .scan-cta {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--bg) 80%, transparent);
+    z-index: 100;
+  }
+  .scan-btn {
+    width: 100%;
+    padding: 17px;
+    border-radius: 14px;
+    border: none;
+    background: var(--scanbot);
+    color: #fff;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: all 0.15s;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .scan-btn:active { transform: scale(0.98); background: #38bdf8; }
+  .scan-btn:disabled { opacity: 0.35; transform: none; }
+  .scan-btn .btn-sub {
+    font-size: 11px;
+    font-weight: 400;
+    opacity: 0.7;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── Results card ── */
+  .result-card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .result-card.success { border-color: rgba(16,185,129,0.4); }
+  .result-card.warn    { border-color: rgba(245,158,11,0.4); }
+
+  .result-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .result-header .rh-icon { font-size: 22px; }
+  .result-header .rh-title { font-size: 15px; font-weight: 700; flex: 1; }
+  .result-header .rh-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: rgba(16,185,129,0.12);
+    color: var(--green);
+    border: 1px solid rgba(16,185,129,0.2);
+  }
+
+  .field-list { padding: 4px 0; }
+  .field-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 9px 16px;
+    gap: 10px;
+    border-bottom: 1px solid rgba(37,43,56,0.6);
+  }
+  .field-row:last-child { border-bottom: none; }
+  .f-key {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    flex-shrink: 0;
+    min-width: 110px;
+    padding-top: 1px;
+  }
+  .f-val {
+    font-size: 13px;
+    font-weight: 500;
+    text-align: right;
+    word-break: break-word;
+  }
+  .f-val.ok   { color: var(--green); }
+  .f-val.warn { color: var(--amber); }
+  .f-val.err  { color: var(--red); }
+
+  /* Scanned image */
+  .scan-image-wrap {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+  }
+  .scan-image-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .scan-image-wrap img {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    display: block;
+  }
+
+  /* Timing footer */
+  .result-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+    display: flex;
+    justify-content: space-between;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+  }
+  .result-footer span:last-child { color: var(--green); }
+
+  /* Note box */
+  .note {
+    background: rgba(14,165,233,0.06);
+    border: 1px solid rgba(14,165,233,0.15);
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.65;
+  }
+  .note strong {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--scanbot);
+    letter-spacing: 0.5px;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .error-note {
+    background: rgba(239,68,68,0.06);
+    border: 1px solid rgba(239,68,68,0.2);
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 13px;
+    color: #fca5a5;
+    line-height: 1.65;
+  }
+  .error-note strong {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  /* Spinner overlay (full screen while SDK loads) */
+  #boot-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+  #boot-overlay.hidden { display: none; }
+  .boot-spinner {
+    width: 44px; height: 44px;
+    border: 3px solid var(--border);
+    border-top-color: var(--scanbot);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .boot-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-align: center;
+    padding: 0 30px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Boot overlay -->
+<div id="boot-overlay">
+  <div class="boot-spinner"></div>
+  <div class="boot-text" id="bootText">Loading Scanbot SDK v8.1.1...</div>
+</div>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="topbar-title">Scanbot<span>.</span>AUTest</div>
+  <div class="sdk-pill loading" id="sdkPill">
+    <div class="pill-dot"></div>
+    <span id="pillText">Loading</span>
+  </div>
+</div>
+
+<!-- Page body -->
+<div class="page" id="pageBody">
+
+  <!-- Scan Mode -->
+  <div>
+    <div class="section-label">Scan Mode</div>
+    <div class="toggle-group">
+      <button class="toggle-btn active" id="modeDocBtn" onclick="setMode('document', this)">
+        <span class="t-icon">📄</span>
+        Document Scan
+        <span class="t-sub">Capture + autocrop</span>
+      </button>
+      <button class="toggle-btn" id="modeMrzBtn" onclick="setMode('mrz', this)">
+        <span class="t-icon">🔍</span>
+        MRZ Scanner
+        <span class="t-sub">Live field extract</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Document type -->
+  <div>
+    <div class="section-label">Document Type</div>
+    <div class="doc-grid">
+      <div class="doc-card active" id="docDL" onclick="selectDoc('dl', this)">
+        <div class="d-icon">🪪</div>
+        <div class="d-info">
+          <div class="d-name">Driver's Licence</div>
+          <div class="d-meta">AU · State-issued · VIZ</div>
+        </div>
+        <div class="d-check"></div>
+      </div>
+      <div class="doc-card" id="docPassport" onclick="selectDoc('passport', this)">
+        <div class="d-icon">📘</div>
+        <div class="d-info">
+          <div class="d-name">Passport</div>
+          <div class="d-meta">AU · ICAO · MRZ TD3</div>
+        </div>
+        <div class="d-check"></div>
+      </div>
+      <div class="doc-card" id="docMedicare" onclick="selectDoc('medicare', this)">
+        <div class="d-icon">💚</div>
+        <div class="d-info">
+          <div class="d-name">Medicare Card</div>
+          <div class="d-meta">AU · VIZ only · No MRZ</div>
+        </div>
+        <div class="d-check"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode info strip -->
+  <div class="note" id="modeNote">
+    <strong>// DOCUMENT SCAN MODE</strong>
+    Scanbot will detect your document edges live, autocrop it, and rate the image quality. Works for all three document types. Does not extract text fields — only the image.
+  </div>
+
+  <!-- Result area -->
+  <div id="resultArea"></div>
+
+</div>
+
+<!-- Sticky scan button -->
+<div class="scan-cta">
+  <button class="scan-btn" id="scanBtn" onclick="startScan()" disabled>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>
+    <div>
+      <div>Start Scan</div>
+      <div class="btn-sub" id="btnSub">SDK initialising...</div>
+    </div>
+  </button>
+</div>
+
+<script>
+// ── License key ──────────────────────────────────────────────────────────────
+const LICENSE_KEY =
+  "pLmAWF2WhQAkAIhqtlp6N/xbwzh43c" +
+  "Zpg2KjgCL2EmQAH7xLmbaPJnFl0AXV" +
+  "gGcr/6GulkITHerFON4IGEpDIiALLo" +
+  "YFHDf2Zp2SptZYhk8TNogi5vhrGGm8" +
+  "nO3g18bboidAmydaCDUHnM0CcnOaic" +
+  "2WoX5au94Gt5YKFm65FYPmSWyEJs/h" +
+  "qEzc9eKIOc31+oOcso0LmMLBrHghje" +
+  "7zrTyoRqF/K5onrzq+80tpXMiSMaPa" +
+  "J6izlBUxC9NbvVu5YuWcOGOaSMy59c" +
+  "VP5k3FO858/LGK6uBsgmiWrAJHAmna" +
+  "7rTn8IMPbzuP0uXN0+ZjdEo01jT8K8" +
+  "nJbVIsikAbUQ==\nU2NhbmJvdFNESw" +
+  "psb2NhbGhvc3R8aHBmaW5jby5jb20K" +
+  "MTc4MjE3Mjc5OQo4Mzg4NjA3Cjg=\n";
+
+const ENGINE_PATH = "https://cdn.jsdelivr.net/npm/scanbot-web-sdk@8.1.1/bundle/bin/complete/";
+
+// ── State ────────────────────────────────────────────────────────────────────
+let sdk = null;
+let sdkReady = false;
+let currentDoc = 'dl';
+let currentMode = 'document';
+let scanStart = null;
+
+const MODE_NOTES = {
+  document: '<strong>// DOCUMENT SCAN MODE</strong>Scanbot will detect your document edges live, autocrop it, and rate the image quality. Works for all three document types. Does not extract text fields — only the image.',
+  mrz: '<strong>// MRZ SCANNER MODE</strong>Reads the two machine-readable lines on a passport directly from camera and returns structured fields: name, DOB, passport number, nationality, expiry. Best used with Passport.',
+};
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+(async () => {
+  try {
+    sdk = await ScanbotSDK.initialize({
+      licenseKey: LICENSE_KEY,
+      enginePath: ENGINE_PATH,
+    });
+    sdkReady = true;
+    setPill('ready', 'Ready');
+    document.getElementById('scanBtn').disabled = false;
+    document.getElementById('btnSub').textContent = 'Tap to open camera';
+    document.getElementById('boot-overlay').classList.add('hidden');
+  } catch (e) {
+    setPill('error', 'Error');
+    document.getElementById('bootText').textContent = 'SDK failed to load. Serve this file from localhost or hpfinco.com.au (license is domain-bound).';
+    document.getElementById('boot-overlay').querySelector('.boot-spinner').style.display = 'none';
+    showError('SDK init failed: ' + e.message + '\n\nServe from: http://localhost:PORT/scanbot-prototype.html');
+  }
+})();
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+function setPill(state, text) {
+  const pill = document.getElementById('sdkPill');
+  pill.className = 'sdk-pill ' + state;
+  document.getElementById('pillText').textContent = text;
+}
+
+function setMode(mode, btn) {
+  currentMode = mode;
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('modeNote').innerHTML = MODE_NOTES[mode];
+  if (mode === 'mrz') {
+    selectDoc('passport', document.getElementById('docPassport'));
+  }
+}
+
+function selectDoc(doc, el) {
+  currentDoc = doc;
+  document.querySelectorAll('.doc-card').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  if (doc !== 'passport' && currentMode === 'mrz') {
+    setMode('document', document.getElementById('modeDocBtn'));
+  }
+}
+
+// ── Scan ──────────────────────────────────────────────────────────────────────
+async function startScan() {
+  if (!sdkReady) return;
+  scanStart = Date.now();
+  document.getElementById('resultArea').innerHTML = '';
+  try {
+    if (currentMode === 'mrz') {
+      await runMrzScan();
+    } else {
+      await runDocumentScan();
+    }
+  } catch (e) {
+    if (e && e.message) showError('Scan error: ' + e.message);
+  }
+}
+
+async function runDocumentScan() {
+  const config = new ScanbotSDK.UI.Config.DocumentScanningFlow();
+  const result = await ScanbotSDK.UI.createDocumentScanner(config);
+  const elapsed = Date.now() - scanStart;
+
+  if (!result || !result.document || result.document.pages.length === 0) {
+    renderCancelled(); return;
+  }
+
+  const page = result.document.pages[0];
+  const quality = page.documentQuality || 'UNKNOWN';
+  const qClass = quality === 'EXCELLENT' ? 'ok' : quality === 'GOOD' ? 'warn' : 'err';
+
+  let imgHtml = '';
+  try {
+    const imgData = page.documentImageAsBase64JPEGString || page.originalImageAsBase64JPEGString;
+    if (imgData) {
+      imgHtml = `
+        <div class="scan-image-wrap">
+          <div class="scan-image-label">CAPTURED DOCUMENT IMAGE</div>
+          <img src="data:image/jpeg;base64,${imgData}" alt="Scanned document" />
+        </div>`;
+    }
+  } catch(e) {}
+
+  const docLabels = { dl: "Driver's Licence", passport: 'Passport', medicare: 'Medicare Card' };
+  const docIcons  = { dl: '🪪', passport: '📘', medicare: '💚' };
+
+  document.getElementById('resultArea').innerHTML = `
+    <div class="result-card success">
+      <div class="result-header">
+        <div class="rh-icon">${docIcons[currentDoc]}</div>
+        <div class="rh-title">${docLabels[currentDoc]}</div>
+        <div class="rh-badge">LIVE SDK</div>
+      </div>
+      <div class="field-list">
+        <div class="field-row">
+          <div class="f-key">mode</div>
+          <div class="f-val">Document Scan</div>
+        </div>
+        <div class="field-row">
+          <div class="f-key">quality</div>
+          <div class="f-val ${qClass}">${quality}</div>
+        </div>
+        <div class="field-row">
+          <div class="f-key">autocrop</div>
+          <div class="f-val ok">Applied</div>
+        </div>
+        <div class="field-row">
+          <div class="f-key">pages</div>
+          <div class="f-val ok">1 captured</div>
+        </div>
+        <div class="field-row">
+          <div class="f-key">field extraction</div>
+          <div class="f-val warn">Image only (web SDK)</div>
+        </div>
+      </div>
+      ${imgHtml}
+      <div class="result-footer">
+        <span>Total scan time</span>
+        <span>${elapsed}ms</span>
+      </div>
+    </div>
+    <div class="note">
+      <strong>// WHAT THIS TELLS YOU</strong>
+      The image quality rating and the captured image above are real Scanbot SDK output.
+      If quality shows EXCELLENT or GOOD for your AU document, the scanning layer is working.
+      Field extraction (name, DOB, licence number) needs the native mobile SDK or a backend OCR step.
+    </div>`;
+
+  document.getElementById('resultArea').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function runMrzScan() {
+  const config = new ScanbotSDK.UI.Config.MrzScannerScreenConfiguration();
+  const result = await ScanbotSDK.UI.createMrzScanner(config);
+  const elapsed = Date.now() - scanStart;
+
+  if (!result || !result.mrzDocument) {
+    renderCancelled(); return;
+  }
+
+  const fields = result.mrzDocument.fields || [];
+  let fieldsHtml = fields.map(f => {
+    const val = f.value?.value || '';
+    const conf = f.value?.confidence != null ? Math.round(f.value.confidence * 100) + '%' : '';
+    const cls = (f.value?.confidence || 0) >= 0.9 ? 'ok' : 'warn';
+    return `
+      <div class="field-row">
+        <div class="f-key">${f.type || ''}</div>
+        <div class="f-val ${cls}">${val}${conf ? ' <span style="font-family:DM Mono,monospace;font-size:10px;color:var(--dim)">'+conf+'</span>' : ''}</div>
+      </div>`;
+  }).join('');
+
+  if (!fieldsHtml) {
+    fieldsHtml = `<div class="field-row"><div class="f-key">fields</div><div class="f-val err">No MRZ fields returned</div></div>`;
+  }
+
+  document.getElementById('resultArea').innerHTML = `
+    <div class="result-card success">
+      <div class="result-header">
+        <div class="rh-icon">🔍</div>
+        <div class="rh-title">MRZ Result — Passport</div>
+        <div class="rh-badge">LIVE SDK</div>
+      </div>
+      <div class="field-list">${fieldsHtml}</div>
+      <div class="result-footer">
+        <span>Total scan time</span>
+        <span>${elapsed}ms</span>
+      </div>
+    </div>
+    <div class="note">
+      <strong>// WHAT THIS TELLS YOU</strong>
+      These are real extracted fields from your passport's MRZ via the Scanbot Data Capture module.
+      MRZ scanning is ICAO-standard and works identically for all AU passports.
+      Confidence scores above 90% are expected in normal lighting.
+    </div>`;
+
+  document.getElementById('resultArea').scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderCancelled() {
+  document.getElementById('resultArea').innerHTML = `
+    <div class="note">
+      <strong>// CANCELLED</strong>
+      No document was captured. Tap Start Scan again to retry.
+    </div>`;
+}
+
+function showError(msg) {
+  document.getElementById('resultArea').innerHTML = `
+    <div class="error-note">
+      <strong>// ERROR</strong>
+      ${msg.replace(/\n/g, '<br>')}
+    </div>`;
+}
+</script>
+</body>
+</html>
